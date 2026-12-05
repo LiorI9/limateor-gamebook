@@ -1,7 +1,7 @@
 // @ts-check
 // Plays the whole adventure through the UI: rolls the card, collects three keys, opens the gate, reaches 50.
 const { test, expect } = require("@playwright/test");
-const { fixDice, rolledGame, openWithGame, readGame, trackErrors, expectSection } = require("./helpers");
+const { fixDice, rolledGame, openWithGame, readGame, trackErrors, expectSection, press } = require("./helpers");
 
 /**
  * Shortest path from one section to another through choices the player can take right now.
@@ -35,8 +35,8 @@ async function walkTo(page, target) {
   const path = await planPath(page, target);
   expect(path, `a path to section ${target}`).not.toBeNull();
   for (const n of /** @type {number[]} */ (path)) {
-    if (await page.locator("#gpage #roll").count()) await page.locator("#gpage #roll").click();
-    await page.locator(`#gpage .choice[data-go="${n}"]`).first().click();
+    if (await page.locator("#gpage #roll").count()) await press(page.locator("#gpage #roll"));
+    await press(page.locator(`#gpage .choice[data-go="${n}"]`).first());
     await expectSection(page, n);
   }
 }
@@ -49,15 +49,15 @@ test("a full adventure, from section 1 to the moon at 50", async ({ page }) => {
 
   await page.locator("#go-1").click();
   await expectSection(page, 1);
-  await page.locator('#gpage .choice[data-go="9"]').click();
+  await press(page.locator('#gpage .choice[data-go="9"]'));
   await expectSection(page, 9);
 
   // Can't leave the card section before rolling.
   await expect(page.locator('#gpage .choice[data-go="19"]')).toBeDisabled();
-  await page.locator("#roll-stats").click();
+  await press(page.locator("#roll-stats"));
   await expect(page.locator("#gpage .rollres li")).toHaveCount(3);
   expect((await readGame(page)).init).toEqual({ s: 7, h: 7, a: 7 });
-  await page.locator('#gpage .choice[data-go="19"]').click();
+  await press(page.locator('#gpage .choice[data-go="19"]'));
   await expectSection(page, 19);
 
   // The gate is locked until all three keys are collected.
@@ -90,9 +90,9 @@ test.describe("rules of the game", () => {
       return page.evaluate(() => Number(Object.entries(SECTIONS).find(([, S]) => S.test)[0]));
     })();
     await openWithGame(page, rolledGame(testSec, { items: ["חולצה צהובה מספר 9"] }));
-    await page.locator("#roll").click();
+    await press(page.locator("#roll"));
     await expect(page.locator("#t-r")).toContainText("לא הפעם.");
-    await page.locator("#reroll").click();
+    await press(page.locator("#reroll"));
     await expect(page.locator("#t-r")).toContainText("לא הפעם.");
     await expect(page.locator("#reroll")).toHaveCount(0);
   });
@@ -100,21 +100,21 @@ test.describe("rules of the game", () => {
   test("when persistence runs out, the only way is section 13", async ({ page }) => {
     await openWithGame(page, rolledGame(5, { cur: { s: 9, h: 0, a: 9 } }));
     await expect(page.locator("#gpage .choice")).toHaveCount(1);
-    await page.locator('#gpage .choice[data-go="13"]').click();
+    await press(page.locator('#gpage .choice[data-go="13"]'));
     await expectSection(page, 13);
   });
 
   test("reading a volume for the first time adds one point, the second time adds nothing", async ({ page }) => {
     await openWithGame(page, rolledGame(19));
     const before = (await readGame(page)).cur;
-    await page.locator("#gpage .volume").click();
+    await press(page.locator("#gpage .volume"));
     await expect(page.locator("#toast")).toContainText("+1");
     await page.locator("#reader [data-close]").click();
     const after = (await readGame(page)).cur;
     const sum = (o) => o.s + o.h + o.a;
     expect(sum(after)).toBe(sum(before) + 1);
 
-    await page.locator("#gpage .volume").click();
+    await press(page.locator("#gpage .volume"));
     await page.locator("#reader [data-close]").click();
     expect(sum((await readGame(page)).cur)).toBe(sum(after));
     await expect(page.locator("#gpage .volume .v-go")).toHaveText("לקרוא שוב");
@@ -122,20 +122,22 @@ test.describe("rules of the game", () => {
 
   test("progress survives a reload, and 'back' returns to the previous section", async ({ page }) => {
     await openWithGame(page, rolledGame(19));
-    await page.locator('#gpage .choice[data-go="5"]').click();
+    await press(page.locator('#gpage .choice[data-go="5"]'));
     await expectSection(page, 5);
     await page.goto("/");
     await expectSection(page, 5);
-    await page.locator("#g-back").click();
+    await press(page.locator("#g-back"));
     await expectSection(page, 19);
   });
 
   test("starting over needs a second click, then goes back to section 1", async ({ page }) => {
     await openWithGame(page, rolledGame(19, { keys: ["arch"] }));
-    await page.locator("#g-reset").click();
+    // On a short or narrow screen the card is a closed bar: open it first, as a reader would.
+    if (await page.locator("#sheet-body").isHidden()) await page.locator("#sheet-d summary").click();
+    await press(page.locator("#g-reset"));
     await expect(page.locator("#toast")).toContainText("ללחוץ שוב");
     await expectSection(page, 19);
-    await page.locator("#g-reset").click();
+    await press(page.locator("#g-reset"));
     await expectSection(page, 1);
     expect((await readGame(page)).keys).toEqual([]);
   });

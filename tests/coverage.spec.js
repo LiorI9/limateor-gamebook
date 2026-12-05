@@ -73,7 +73,7 @@ test.describe("every section renders", () => {
       await expectSection(page, n);
       const s = sections[n];
 
-      const paragraphs = await page.locator("#gpage > p").count();
+      const paragraphs = await page.locator("#leaves > p").count();
       if (!paragraphs) problems.push(`${n}: no text`);
       if (!s.end && n !== 9) {
         const ways = await page.locator("#gpage .choice, #gpage #roll, #gpage .jar").count();
@@ -83,6 +83,7 @@ test.describe("every section renders", () => {
       if (s.post) {
         const vol = page.locator("#gpage .volume");
         if (await vol.getAttribute("data-open") !== s.post) { problems.push(`${n}: volume does not match its post`); continue; }
+        await vol.focus();
         await vol.click({ timeout: 5000 }).catch((e) => { throw new Error(`section ${n}: ${e.message.split("\n")[0]}`); });
         await expect(page.locator("#reader")).toBeVisible();
         await expect(page.locator("#r-title")).not.toBeEmpty();

@@ -1107,25 +1107,52 @@ html,body{overflow-x:clip}
 .r-game .choices{margin-top:6px}
 .r-game .choice.line{font-size:1.08rem}
 
-/* ===== the adventure fits one screen: only the page and the card scroll ===== */
+/* ===== the adventure fits one screen; a long section turns into pages, like a book. Nothing scrolls inside. ===== */
 :root{--nav-h:57px}
-@media (min-height:500px){
+.pager{display:none}
+@media (min-height:640px){
   .booknav{height:var(--nav-h);box-sizing:border-box}
   .booknav-in{height:100%;min-height:0}
-  .game{scroll-margin-top:var(--nav-h)}
-  .game{height:calc(100vh - var(--nav-h));height:calc(100dvh - var(--nav-h));padding-block:20px 28px;display:flex;flex-direction:column;box-sizing:border-box}
+  .game{height:calc(100vh - var(--nav-h));height:calc(100dvh - var(--nav-h));padding-block:20px 28px;display:flex;flex-direction:column;box-sizing:border-box;scroll-margin-top:var(--nav-h);overflow:hidden}
   .game-in{flex:1;min-height:0;width:100%;grid-template-rows:minmax(0,1fr);align-items:stretch}
-  .gpage{min-height:0;overflow-y:auto;overscroll-behavior:contain;outline:1px solid var(--line);outline-offset:-13px}
-  .gpage::before{display:none}
-  .gpage.th-arch{outline-color:rgba(255,255,255,.5)}
-  .gpage.th-dream{outline-color:rgba(245,201,52,.35)}
-  .sheet{position:relative;top:auto;align-self:start;max-height:100%;overflow-y:auto;overscroll-behavior:contain}
-  .sheet summary{position:sticky;top:0;z-index:1;background:inherit}
+  .gpage{min-height:0;display:flex;flex-direction:column;overflow:hidden;padding-block:clamp(22px,4vh,52px) clamp(14px,2.2vh,24px)}
+  .leaves{--leaf-gap:96px;flex:1;min-height:0;column-count:1;column-gap:var(--leaf-gap);column-fill:auto;overflow:hidden;orphans:2;widows:2}
+  .leaves .choice,.leaves .volume,.leaves .test,.leaves .obj,.leaves .shelf,.leaves .shelf-row,.leaves figure,.leaves li,.leaves .g-back,.leaves .dice{break-inside:avoid}
+  .leaves .g-head{break-after:avoid}
+  .leaves svg{max-height:calc(var(--leaf-h,600px) - 32px)}
+  .pager.on{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-top:12px;border-top:1px solid var(--line);font-family:var(--font);color:inherit}
+  .pager button{font:inherit;font-weight:800;font-size:1rem;background:#F5C934;color:#13224A;border:2px solid #13224A;border-radius:10px;padding:8px 16px;cursor:pointer;min-height:44px}
+  .pager button[aria-disabled="true"]{visibility:hidden}
+  .pager button:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+  .pg-n{font-weight:700;font-size:.98rem}
+  .sheet{position:relative;top:auto;align-self:start}
+  /* The card goes on top as a bar when it can't stand beside the page (phones, short laptops). Open, it lies over the page. */
+  .game.bar-mode .game-in{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:12px}
+  .game.bar-mode .sheet{order:-1;z-index:20;box-shadow:3px 3px 0 #F5C934}
+  .game.bar-mode .sheet summary{pointer-events:auto;cursor:pointer;font-size:1.05rem;padding:10px 14px}
+  .game.bar-mode .sheet-mini{display:block;flex:1;text-align:end;font-size:.82rem}
+  .game.bar-mode .sheet-body{position:absolute;inset-inline:-2px;top:100%;background:#fff;border:2px solid #13224A;border-top:0;box-shadow:0 18px 40px rgba(0,0,0,.35);padding-block:8px 12px}
+  :root[data-theme="dark"] .game.bar-mode .sheet-body{background:#0F1A3A;border-color:#9DB8F5}
+  :root[data-theme="contrast"] .game.bar-mode .sheet-body{background:#000;border-color:#fff}
+  .game.bar-mode .sheet h3{margin:10px 0 4px}
+  .game.bar-mode .sheet .stats td,.game.bar-mode .sheet .stats th{padding-block:4px}
 }
-@media (min-height:500px) and (max-width:980px){
+@media (min-height:640px) and (max-width:980px){
   .game{padding-block:10px 14px}
-  .game-in{grid-template-rows:auto minmax(0,1fr);gap:12px}
-  .sheet{max-height:55dvh}
+  .gpage{padding-inline:clamp(18px,5vw,40px)}
+}
+@media (min-height:640px) and (prefers-color-scheme:dark){:root:not([data-theme]) .game.bar-mode .sheet-body{background:#0F1A3A;border-color:#9DB8F5}}
+/* Short screens: give the page every pixel, so fewer things have to wait for the next page. */
+@media (min-height:640px) and (max-height:819px){
+  .game{padding-block:10px 14px}
+  .game-in{gap:12px 20px}
+  .gpage{padding-block:18px 10px}
+  .g-num{font-size:clamp(2.6rem,7vh,3.6rem)!important}
+  .g-t{font-size:clamp(1.2rem,3.2vh,1.5rem);margin-top:2px}
+  .gpage p{line-height:1.7;margin-bottom:12px}
+  .pager.on{margin-top:6px;padding-top:8px}
+  .pager button{min-height:40px;padding:6px 14px}
+  .game.bar-mode .sheet summary{padding:8px 14px}
 }
 </style>
 </head>
@@ -2041,7 +2068,7 @@ function initSettings() {
       size: $('#s-size input:checked').value, theme: $('#s-theme input:checked').value,
       spacing: $('#s-spacing').checked, motion: $('#s-motion').checked
     });
-    applySettings(); drawLoom();
+    applySettings(); drawLoom(); if (typeof layoutGame === 'function') layoutGame();
   };
   dlg.addEventListener('change', save);
   $('#open-settings').addEventListener('click', () => dlg.showModal());
@@ -2598,10 +2625,10 @@ function initBook() {
     const g = e.target.closest('.room, .star');
     if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openReader(g.dataset.open, 2, e.target.closest('#game') ? G.sec : null); }
   });
-  document.addEventListener('input', e => { if (e.target.id === 'bg') renderScale(); });
+  document.addEventListener('input', e => { if (e.target.id === 'bg') { renderScale(); paginate(true); showOnPage(e.target); } });
   document.addEventListener('pointerover', e => { const g = e.target.closest('.star'); if (g) skyCap(g.dataset.open); });
   document.addEventListener('focusin', e => { const g = e.target.closest('.star'); if (g) skyCap(g.dataset.open); });
-  let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { if ($('#sky')) renderSky(); }, 200); });
+  let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { if ($('#sky')) { renderSky(); paginate(true); } }, 200); });
 }
 /* ===== gamebook engine ===== */
 const G0 = () => ({ sec: 1, init: null, cur: null, keys: [], items: [], visited: [], read: [], hist: [], used: [] });
@@ -2616,8 +2643,7 @@ function clampStat(k) { if (!G.cur) return; G.cur[k] = Math.max(0, Math.min(G.in
 
 function enter(n, fromChoice) {
   const S = SECTIONS[n]; if (!S) return;
-  const moved = G.sec !== n;
-  if (moved && fromChoice) G.hist.push(G.sec);
+  if (G.sec !== n && fromChoice) G.hist.push(G.sec);
   G.sec = n;
   const first = !has(G.visited, n);
   if (first) {
@@ -2631,7 +2657,6 @@ function enter(n, fromChoice) {
   if (S.fail && G.cur && first) { G.init.h += 1; G.cur.h = G.init.h; }
   saveG();
   renderPage(); renderSheet();
-  if (moved) $('#gpage').scrollTop = 0; // a new section starts at its top
 }
 function testHTML(S) {
   const t = S.test, val = G.cur ? G.cur[t.k] : 0;
@@ -2649,6 +2674,7 @@ function doTest(isReroll) {
   const canRe = !ok && !isReroll && has(G.items, 'חולצה צהובה מספר 9');
   $('#t-act').innerHTML = `<button type="button" class="choice go" data-go="${ok ? t.pass : t.fail}"><span class="cn">${ok ? t.pass : t.fail}</span><span>עברו לסעיף ${ok ? t.pass : t.fail}</span></button>` +
     (canRe ? `<button type="button" class="choice re" id="reroll"><span class="cn">9</span><span>ללבוש את החולצה הצהובה ולגלגל שוב</span></button>` : '');
+  paginate(true); showOnPage($('#t-act'));
 }
 function renderPage() {
   const n = G.sec, S = SECTIONS[n], p = S.post ? P[S.post] : null;
@@ -2671,9 +2697,10 @@ function renderPage() {
       return `<button type="button" class="choice line" data-go="${c.to}" data-ci="${i}"${locked ? ' disabled aria-disabled="true"' : ''}><span class="cl">אם תבחרו ${esc(c.l)}${why}${c.gain && !has(G.items, c.gain) ? `<small> (תקבלו: ${esc(c.gain)})</small>` : ''},</span><span class="lead" aria-hidden="true"></span><span class="turn">עברו ל־<b>${c.to}</b></span></button>`;
     }).join('')}</div>`;
   if (G.hist.length && !S.end) html += `<p class="g-back"><button type="button" class="linkish" id="g-back">חזרה לסעיף ${G.hist[G.hist.length - 1]}</button></p>`;
-  $('#gpage').innerHTML = html;
+  $('#gpage').innerHTML = `<div class="leaves" id="leaves">${html}</div><nav class="pager" id="pager" aria-label="דפים בסעיף"><button type="button" id="pg-prev">לדף הקודם</button><span class="pg-n" id="pg-n" aria-live="polite"></span><button type="button" id="pg-next">להפוך דף</button></nav>`;
   $('#gpage').className = 'gpage th-' + (REGION[n] || 'hub');
   mountArt(S.art);
+  paginate(false);
 }
 function voiceHTML(k) {
   if (k === 'child') return `<aside class="obj libcard-obj" aria-label="כרטיס קורא"><div class="lco-h"><b>כרטיס קורא</b><span>ספריית ילדים, חולון</span></div>
@@ -2748,6 +2775,57 @@ function markRead(slug) {
   saveG(); renderSheet();
   const v = $(`.volume[data-open="${slug}"]`); if (v) { v.classList.add('read'); v.querySelector('small').textContent = 'כרך שכבר קראתם:'; v.querySelector('.v-go').textContent = 'לקרוא שוב'; }
 }
+/* book pages: the section flows into columns the size of the page, and turning a page moves one column */
+const book = { page: 0, pages: 1, turning: null };
+const fixedGame = () => matchMedia('(min-height:640px)').matches;
+function leafStep() { const L = $('#leaves'); return L.clientWidth + (parseFloat(getComputedStyle(L).columnGap) || 0); }
+function paginate(keep) {
+  const L = $('#leaves'); if (!L) return;
+  if (!fixedGame()) { book.pages = 1; book.page = 0; updatePager(); return; }
+  L.style.setProperty('--leaf-h', L.clientHeight + 'px');
+  const step = leafStep();
+  book.pages = Math.max(1, Math.round((L.scrollWidth + step - L.clientWidth) / step));
+  turnTo(keep ? book.page : 0, false);
+}
+function turnTo(n, smooth) {
+  const L = $('#leaves'); if (!L) return;
+  book.page = Math.max(0, Math.min(book.pages - 1, n));
+  const left = -book.page * leafStep(), anim = smooth && !reducedMotion();
+  // While a page turns on purpose, the scroll handler stands aside until it lands.
+  book.turning = anim ? left : null; clearTimeout(book.tt); if (anim) book.tt = setTimeout(() => { book.turning = null; }, 900);
+  L.scrollTo({ left, behavior: anim ? 'smooth' : 'instant' });
+  updatePager();
+}
+/* Focus, find-in-page or a screen reader can move the page sideways: settle at once on the page that holds it. */
+function settlePage() {
+  const L = $('#leaves'); if (!L || !fixedGame()) return;
+  if (book.turning !== null && book.turning !== undefined) { if (Math.abs(L.scrollLeft - book.turning) < 1) book.turning = null; return; }
+  const step = leafStep(), x = Math.abs(L.scrollLeft), p = Math.max(0, Math.min(book.pages - 1, Math.round(x / step)));
+  if (Math.abs(x - p * step) > 1) { book.page = p; L.scrollLeft = -p * step; updatePager(); }
+  else if (p !== book.page) { book.page = p; updatePager(); }
+}
+function pageOf(el) {
+  const L = $('#leaves'); if (!L || !el || !L.contains(el)) return book.page;
+  const off = L.getBoundingClientRect().right - el.getBoundingClientRect().right + Math.abs(L.scrollLeft);
+  return Math.max(0, Math.min(book.pages - 1, Math.floor((off + 1) / leafStep())));
+}
+function showOnPage(el) { if (fixedGame() && el) turnTo(pageOf(el), false); }
+function updatePager() {
+  const pg = $('#pager'); if (!pg) return;
+  pg.classList.toggle('on', book.pages > 1);
+  $('#pg-n').textContent = book.pages > 1 ? `דף ${book.page + 1} מתוך ${book.pages}` : '';
+  $('#pg-prev').setAttribute('aria-disabled', String(book.page === 0));
+  $('#pg-next').setAttribute('aria-disabled', String(book.page >= book.pages - 1));
+}
+/* The card stands beside the page when it fits; otherwise it becomes a bar on top. */
+function layoutGame() {
+  const g = $('#game'), d = $('#sheet-d');
+  let bar = innerWidth <= 980;
+  if (fixedGame() && !bar) { g.classList.remove('bar-mode'); d.open = true; bar = $('#sheet').offsetHeight > $('.game-in').clientHeight + 1; }
+  g.classList.toggle('bar-mode', fixedGame() && bar);
+  d.open = !bar || d.dataset.user === 'open';
+  paginate(true);
+}
 function go(n) {
   enter(n, true);
   const g = $('#game'); const r = g.getBoundingClientRect();
@@ -2756,9 +2834,13 @@ function go(n) {
 }
 function initGame() {
   renderSheet(); renderPage();
-  const sync = () => { $('#sheet-d').open = innerWidth > 980 || $('#sheet-d').dataset.user === 'open'; };
-  sync(); addEventListener('resize', sync);
-  $('#sheet-d').addEventListener('toggle', e => { if (innerWidth <= 980) e.target.dataset.user = e.target.open ? 'open' : ''; });
+  layoutGame();
+  let lr; addEventListener('resize', () => { cancelAnimationFrame(lr); lr = requestAnimationFrame(layoutGame); });
+  if (document.fonts) document.fonts.ready.then(() => paginate(true));
+  // Remember only what the reader chose, not what the layout set.
+  $('#sheet-d summary').addEventListener('click', () => { const d = $('#sheet-d'); d.dataset.user = d.open ? '' : 'open'; });
+  $('#gpage').addEventListener('scroll', e => { if (e.target.id === 'leaves') settlePage(); }, true);
+  $('#gpage').addEventListener('focusin', e => { if (e.target.closest('#leaves')) showOnPage(e.target); });
   $('#game').addEventListener('click', e => {
     const c = e.target.closest('[data-go]');
     if (c && !c.disabled) {
@@ -2772,6 +2854,8 @@ function initGame() {
       }
       go(+c.dataset.go); return;
     }
+    const pb = e.target.closest('#pg-next, #pg-prev');
+    if (pb) { if (pb.getAttribute('aria-disabled') !== 'true') turnTo(book.page + (pb.id === 'pg-next' ? 1 : -1), true); return; }
     if (e.target.closest('#roll')) { doTest(false); return; }
     if (e.target.closest('#reroll')) { doTest(true); return; }
     if (e.target.closest('#roll-stats')) { rollStats(); return; }

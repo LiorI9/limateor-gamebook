@@ -2,12 +2,12 @@
 // The volume window behaves differently inside the game (the section's choices)
 // and in the full library at the bottom of the page (previous / next).
 const { test, expect } = require("@playwright/test");
-const { rolledGame, openWithGame, expectSection } = require("./helpers");
+const { rolledGame, openWithGame, expectSection, press } = require("./helpers");
 
 test.describe("reader inside the game", () => {
   test("shows the section's choices instead of previous / next, and a choice moves the game", async ({ page }) => {
     await openWithGame(page, rolledGame(19));
-    await page.locator("#gpage .volume").click();
+    await press(page.locator("#gpage .volume"));
 
     await expect(page.locator("#reader")).toBeVisible();
     await expect(page.locator("#r-game")).toBeVisible();
@@ -28,7 +28,7 @@ test.describe("reader inside the game", () => {
     await page.goto("/");
     const sec = await page.evaluate(() => Number(Object.entries(SECTIONS).find(([, S]) => S.test && S.post)[0]));
     await openWithGame(page, rolledGame(sec));
-    await page.locator("#gpage .volume").click();
+    await press(page.locator("#gpage .volume"));
     await expect(page.locator("#r-game")).toContainText("כדי להמשיך צריך לגלגל קוביות");
     await page.locator("#r-game [data-back]").click();
     await expect(page.locator("#reader")).toBeHidden();
