@@ -7,6 +7,20 @@
 <meta name="description" content="הבלוג של ליאור ישראל, מ־2009 ועד היום, בשלוש שכבות קריאה: משפט, פסקה ועומק.">
 <meta name="theme-color" content="#FAFBFE" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C1630" media="(prefers-color-scheme: dark)">
+<script>
+  // Google Tag Manager (GTM-WRHLS962). Analytics yes, advertising no: every ad signal is denied.
+  // It loads only on the live site, so local work, tests and CI never call Google.
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+  gtag('js', new Date());
+  if (/^(liori9\.github\.io|(www\.)?limateor\.com)$/.test(location.hostname)) {
+    var gtm = document.createElement('script');
+    gtm.async = true;
+    gtm.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-WRHLS962';
+    document.head.appendChild(gtm);
+  }
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314234A'/%3E%3Crect x='7' y='9' width='18' height='3' rx='1.5' fill='%23F5C934'/%3E%3Crect x='7' y='15' width='14' height='3' rx='1.5' fill='%239DB8F5'/%3E%3Crect x='7' y='21' width='10' height='3' rx='1.5' fill='%23F5C934'/%3E%3C/svg%3E">
 <style>
 @font-face{font-family:'Heebo';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/heebo-400-hebrew.woff2) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
@@ -1274,6 +1288,7 @@ html,body{overflow-x:clip}
     <p class="bc-name">ליאור ישראל</p>
     <p class="bc-bio">ארכיטקט תוכנה ויזם. נשוי למירב, אבא לרותם ולאורי, ופעם צהוב תמיד צהוב. כותב מ־2009, קודם בבלוג הישן ועכשיו ב־<a href="https://www.limateor.com/">limateor.com</a>.</p>
     <p class="fine">השכבות הקצרות בספר הן תמצית של כל פוסט, והן לא מחליפות אותו. הטקסט המלא, עם כל ההומור והסמיילים, מחכה בבלוג. הציטוטים במירכאות הם משפטים של ליאור מתוך הפוסטים.</p>
+    <p class="fine">באתר החי השימוש נמדד בעזרת Google Analytics, למשל אילו סעיפים וכרכים נפתחו. בלי עוגיות פרסום. ההתקדמות שלכם במשחק נשמרת רק בדפדפן שלכם.</p>
     <p class="answer">ואם חיפשתם את התשובה לחיים, ליקום ולכל השאר: 42.</p>
   </div>
 </footer>
@@ -2195,6 +2210,7 @@ function openReader(slug, d, ctx) {
   const p = POSTS.find(x => x.s === slug);
   if (!p) return;
   state.ctx = ctx || null;
+  if (typeof track === 'function') track('volume_read', { post: slug, from: ctx ? 'game' : 'library', first_read: !G.read.includes(slug) });
   if (typeof markRead === 'function') markRead(slug);
   state.current = p;
   state.rDepth = d || Math.min(3, Math.max(2, state.depth));
@@ -2631,6 +2647,8 @@ function initBook() {
   let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { if ($('#sky')) { renderSky(); paginate(true); } }, 200); });
 }
 /* ===== gamebook engine ===== */
+/* Game events for GTM. Only section numbers, regions and post slugs: nothing about the reader. */
+function track(event, data) { (window.dataLayer = window.dataLayer || []).push(Object.assign({ event }, data)); }
 const G0 = () => ({ sec: 1, init: null, cur: null, keys: [], items: [], visited: [], read: [], hist: [], used: [] });
 let G = Object.assign(G0(), store.get('game', {}));
 const saveG = () => store.set('game', G);
@@ -2643,14 +2661,18 @@ function clampStat(k) { if (!G.cur) return; G.cur[k] = Math.max(0, Math.min(G.in
 
 function enter(n, fromChoice) {
   const S = SECTIONS[n]; if (!S) return;
-  if (G.sec !== n && fromChoice) G.hist.push(G.sec);
+  const prev = G.sec;
+  if (prev !== n && fromChoice) G.hist.push(prev);
   G.sec = n;
   const first = !has(G.visited, n);
+  if (prev !== n || first) track('section_view', { section: n, region: REGION[n] || 'hub', first_visit: first });
+  if (first && n === 50) track('adventure_complete', { sections_visited: G.visited.length + 1, volumes_read: G.read.length });
+  if (first && n === 13) track('adventure_fail', { sections_visited: G.visited.length + 1 });
   if (first) {
     G.visited.push(n);
     if (S.fx && G.cur) for (const k in S.fx) { G.cur[k] += S.fx[k]; clampStat(k); }
-    if (S.key && !has(G.keys, S.key)) G.keys.push(S.key);
-    if (S.stamp) { G.stamps = G.stamps || []; if (!has(G.stamps, S.stamp)) G.stamps.push(S.stamp); }
+    if (S.key && !has(G.keys, S.key)) { G.keys.push(S.key); track('key_collected', { key: S.key, section: n, keys_total: G.keys.filter(k => k in KEYS).length }); }
+    if (S.stamp) { G.stamps = G.stamps || []; if (!has(G.stamps, S.stamp)) { G.stamps.push(S.stamp); track('stamp_collected', { stamp: S.stamp, section: n }); } }
     if (S.gain && !has(G.items, S.gain)) G.items.push(S.gain);
   }
   if (S.restore && G.cur) G.cur[S.restore] = Math.max(G.cur[S.restore], G.init[S.restore]);
@@ -2721,6 +2743,7 @@ function rollHTML() {
 function rollStats() {
   const r = [d6(), d6(), d6()];
   G.init = { s: 6 + r[0], h: 6 + r[1], a: 6 + r[2] }; G.cur = { ...G.init }; G.roll = r; saveG();
+  track('adventure_start', {});
   const dice = $('#dice'); dice.innerHTML = r.map(dieSVG).join('');
   if (!reducedMotion()) { dice.classList.remove('spin'); void dice.offsetWidth; dice.classList.add('spin'); }
   setTimeout(() => { renderPage(); renderSheet(); $('#g-num').focus({ preventScroll: true }); }, reducedMotion() ? 0 : 650);

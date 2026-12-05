@@ -4,7 +4,7 @@
 
 **לשחק:** https://liori9.github.io/limateor-gamebook/
 
-הדף הוא קובץ HTML אחד עם תיקיית גופנים לידו. הוא לא טוען שום משאב חיצוני, והקישורים היחידים יוצאים לבלוג עצמו.
+הדף הוא קובץ HTML אחד עם תיקיית גופנים לידו. מקומית הוא לא טוען שום משאב חיצוני. באתר החי בלבד נטען Google Tag Manager למדידת שימוש (פירוט בהמשך).
 
 ## הפעלה מקומית
 
@@ -47,7 +47,7 @@ npx playwright install chromium
 הרצה:
 
 ```bash
-npm test            # 39 בדיקות, בערך שתי דקות
+npm test            # 46 בדיקות, בערך שתי דקות
 npm run test:ui     # מצב אינטראקטיבי לצפייה ודיבוג
 ```
 
@@ -60,11 +60,31 @@ npm run test:ui     # מצב אינטראקטיבי לצפייה ודיבוג
 - **חלון הכרך (`reader.spec.js`):** בתוך המשחק מוצגות הבחירות של הסעיף, ובספרייה "הקודם" ו"הבא". שלוש השכבות, קישור `#post-<slug>` וחיפוש.
 - **נגישות (`a11y.spec.js`):** axe-core לפי WCAG 2.1 AA, בהיר, כהה וניגודיות גבוהה, במחשב ובטלפון. אפס הפרות. גם ניווט במקלדת ופחות תנועה.
 - **דפים (`layout.spec.js`):** ההרפתקה ממלאת מסך אחד במחשב, בלפטופ ובטלפון, ושום דבר לא נגלל בתוכה. בכל 61 הסעיפים, בשלושת הגדלים, שום בחירה, כרך, בדיקה או כרטיס לא נחתכים בין דפים ושום דבר לא נקטע. דפדוף קדימה ואחורה, מעבר במקלדת לדף אחר, סעיף חדש בדף הראשון, והכרטיס כפס שנפתח בטלפון.
+- **מדידה (`analytics.spec.js`):** מקומית לא נטען כלום מגוגל. ב־liori9.github.io וב־limateor.com נטען GTM, וכל אותות הפרסום חסומים. כתובת שרק דומה לאלה לא טוענת GTM. אירועי המשחק נשלחים, ובהם רק מספרי סעיפים, אזורים, מפתחות ושמות פוסטים.
 - **בלי רשת (`offline.spec.js`):** אף בקשה לא יוצאת מהמחשב, הגופנים נטענים מ־`fonts/`, והקישורים החיצוניים מובילים רק ל־limateor.com.
 
 ## פרסום
 
 כל דחיפה ל־`main` מריצה את הבדיקות ב־GitHub Actions, ואם הן עוברות, מפרסמת את `index.html` ואת `fonts/` ל־GitHub Pages (`.github/workflows/pages.yml`). Pull request מריץ רק את הבדיקות.
+
+## מדידת שימוש
+
+באתר החי (liori9.github.io ו־limateor.com) נטען Google Tag Manager (`GTM-WRHLS962`), ובו Google Analytics 4. מקומית, בבדיקות וב־CI הוא לא נטען.
+
+- **Consent Mode:** `analytics_storage` מותר. `ad_storage`, `ad_user_data` ו־`ad_personalization` חסומים, כלומר בלי עוגיות פרסום ובלי שימוש בנתונים לפרסום. בתחתית הדף יש שורה שמסבירה את זה.
+- **אירועי המשחק** (ב־`dataLayer`):
+
+  | אירוע | מתי | שדות |
+  |---|---|---|
+  | `adventure_start` | גלגול התכונות בסעיף 9 | |
+  | `section_view` | כניסה לסעיף | `section`, `region`, `first_visit` |
+  | `volume_read` | פתיחת כרך | `post`, `from` (game/library), `first_read` |
+  | `key_collected` | מפתח חדש | `key`, `section`, `keys_total` |
+  | `stamp_collected` | חותמת חדשה | `stamp`, `section` |
+  | `adventure_complete` | הגעה לסעיף 50 | `sections_visited`, `volumes_read` |
+  | `adventure_fail` | הגעה לסעיף 13 | `sections_visited` |
+
+  כדי שהאירועים יגיעו ל־GA4, צריך להגדיר ב־GTM טריגר מסוג Custom Event ותג GA4 Event לכל אירוע (או טריגר אחד עם regex).
 
 ## איפה נשמרת ההתקדמות
 

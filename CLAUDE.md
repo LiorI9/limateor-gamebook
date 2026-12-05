@@ -70,6 +70,7 @@ tests/playthrough.spec.js     משחק שלם עד 50 + כללי המשחק
 tests/reader.spec.js          הכרך במשחק מול הספרייה המלאה, שכבות, #post-<slug>, חיפוש
 tests/a11y.spec.js            axe: בהיר/כהה/ניגודיות × מחשב/טלפון, מקלדת, פחות תנועה
 tests/layout.spec.js          ההרפתקה ממלאת מסך אחד, דפים כמו בספר, בלי גלילה פנימית
+tests/analytics.spec.js       GTM רק באתר החי, פרסום חסום, אירועי המשחק
 tests/offline.spec.js         אין בקשות חיצוניות, הגופנים נטענים
 .github/workflows/pages.yml   בדיקות בכל push/PR, ופרסום ל־Pages מ־main
 ```
@@ -80,7 +81,7 @@ tests/offline.spec.js         אין בקשות חיצוניות, הגופנים
 ```bash
 ./serve.sh                       # http://localhost:8742
 npm install && npx playwright install chromium
-npm test                         # 39 בדיקות. כולן חייבות לעבור לפני push ל־main
+npm test                         # 46 בדיקות. כולן חייבות לעבור לפני push ל־main
 npm run test:ui
 ```
 בסביבה שבה Chromium כבר מותקן: `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm test`.
@@ -114,7 +115,8 @@ npm run test:ui
   - במסך נמוך מ־640px חוזרים לזרימה רגילה בלי דפים.
   - בבדיקות לוחצים על דברים בתוך המשחק דרך `press()` (פוקוס ואז קליק). קליק ישיר של Playwright גולל את הדפים הצידה מתחת לסמן.
   - `tests/layout.spec.js` אוכף את כל זה.
-- **בלי רשת:** הדף לא טוען שום משאב חיצוני. קישורים יוצאים רק ל־limateor.com. `tests/offline.spec.js` אוכף את זה.
+- **בלי רשת, חוץ מהמדידה באתר החי:** מקומית, בבדיקות וב־CI הדף לא טוען שום משאב חיצוני (`tests/offline.spec.js`). קישורים יוצאים רק ל־limateor.com.
+- **מדידה (החלטה של ליאור):** Google Tag Manager `GTM-WRHLS962`, בסניפט שליאור נתן (`gtag('js')`), נטען רק כש־`location.hostname` הוא `liori9.github.io` או `limateor.com`/`www.limateor.com`. לפניו יש Consent Mode default: analytics מותר, כל אותות הפרסום חסומים, בלי באנר, עם שורת פרטיות בתחתית. אירועי המשחק עוברים דרך `track()` ונושאים רק מספרי סעיפים, אזורים, מפתחות, חותמות ושמות פוסטים, אף פעם לא מידע על הקורא. הטבלה ב־README. `tests/analytics.spec.js` אוכף את זה. לפני שמוסיפים שדה לאירוע, צריך לבדוק שאין בו מידע אישי ולהוסיף אותו לרשימה המותרת בבדיקה.
 - **ניתוב:** hash רק בצורה `#post-<slug>`. הדף קורא את הכתובת פעם אחת, בטעינה.
 - **גופנים:** נתיבים יחסיים (`fonts/...`), כדי שהדף יעבוד גם מתת־תיקייה ב־Pages וגם כקובץ מקומי.
 
