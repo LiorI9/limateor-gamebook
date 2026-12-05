@@ -52,9 +52,19 @@ function trackExternal(page) {
   return external;
 }
 
+/**
+ * Clicks something in the game the way a reader reaches it: focus first, which turns the book
+ * to the page that holds it, then click. (A bare click scrolls the page sideways under the pointer.)
+ * @param {import('@playwright/test').Locator} locator
+ */
+async function press(locator) {
+  await locator.focus();
+  await locator.click();
+}
+
 /** Waits until the game page shows section n. */
 async function expectSection(page, n) {
   await expect(page.locator("#g-num")).toHaveText(`סעיף ${n}`);
 }
 
-module.exports = { GAME_KEY, rolledGame, fixDice, openWithGame, readGame, trackErrors, trackExternal, expectSection };
+module.exports = { GAME_KEY, rolledGame, fixDice, openWithGame, readGame, trackErrors, trackExternal, expectSection, press };

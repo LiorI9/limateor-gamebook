@@ -2,7 +2,7 @@
 // WCAG 2.1 AA with axe-core, in every color mode, on desktop and phone. The rule: zero violations.
 const { test, expect, devices } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { rolledGame } = require("./helpers");
+const { rolledGame, press } = require("./helpers");
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const THEMES = ["light", "dark", "contrast"];
@@ -25,7 +25,7 @@ for (const theme of THEMES) {
       const pageScan = await new AxeBuilder({ page }).withTags(TAGS).analyze();
       expect(summary(pageScan)).toEqual([]);
 
-      await page.locator("#gpage .volume").click();
+      await press(page.locator("#gpage .volume"));
       await expect(page.locator("#reader")).toBeVisible();
       const readerScan = await new AxeBuilder({ page }).include("#reader").withTags(TAGS).analyze();
       expect(summary(readerScan)).toEqual([]);

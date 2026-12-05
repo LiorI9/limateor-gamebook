@@ -1,15 +1,15 @@
 // @ts-check
 // The page needs nothing from the internet: fonts sit next to it, data and code are inside it.
 const { test, expect } = require("@playwright/test");
-const { trackExternal, trackErrors } = require("./helpers");
+const { trackExternal, trackErrors, press } = require("./helpers");
 
 test("loads and plays without a single request leaving the machine", async ({ page }) => {
   const external = trackExternal(page);
   const errors = trackErrors(page);
   await page.goto("/");
   await page.locator("#go-1").click();
-  await page.locator('#gpage .choice[data-go="9"]').click();
-  await page.locator("#gpage .volume").click();
+  await press(page.locator('#gpage .choice[data-go="9"]'));
+  await press(page.locator("#gpage .volume"));
   await expect(page.locator("#reader")).toBeVisible();
 
   expect(external).toEqual([]);
