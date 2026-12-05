@@ -1,0 +1,13 @@
+{
+  "name": "limateor-gamebook",
+  "private": true,
+  "description": "A Hebrew gamebook built on the limateor.com blog",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1"
+  }
+}
