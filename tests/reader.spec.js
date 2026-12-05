@@ -82,7 +82,7 @@ test.describe("reader in the full library", () => {
 
     await page.keyboard.press("Escape");
     await expect(page.locator("#reader")).toBeHidden();
-    expect(new URL(page.url()).hash).toBe("");
+    await expect.poll(() => new URL(page.url()).hash).toBe("");
   });
 
   test("search narrows the list", async ({ page }) => {

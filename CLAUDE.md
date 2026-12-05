@@ -69,6 +69,7 @@ tests/coverage.spec.js        42 פוסטים, גרף הסעיפים, כל סע�
 tests/playthrough.spec.js     משחק שלם עד 50 + כללי המשחק
 tests/reader.spec.js          הכרך במשחק מול הספרייה המלאה, שכבות, #post-<slug>, חיפוש
 tests/a11y.spec.js            axe: בהיר/כהה/ניגודיות × מחשב/טלפון, מקלדת, פחות תנועה
+tests/layout.spec.js          ההרפתקה ממלאת מסך אחד, רק הפנים נגללים
 tests/offline.spec.js         אין בקשות חיצוניות, הגופנים נטענים
 .github/workflows/pages.yml   בדיקות בכל push/PR, ופרסום ל־Pages מ־main
 ```
@@ -79,7 +80,7 @@ tests/offline.spec.js         אין בקשות חיצוניות, הגופנים
 ```bash
 ./serve.sh                       # http://localhost:8742
 npm install && npx playwright install chromium
-npm test                         # 27 בדיקות. כולן חייבות לעבור לפני push ל־main
+npm test                         # 33 בדיקות. כולן חייבות לעבור לפני push ל־main
 npm run test:ui
 ```
 בסביבה שבה Chromium כבר מותקן: `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm test`.
@@ -105,6 +106,7 @@ npm run test:ui
   - כל אנימציה מכבדת `prefers-reduced-motion`.
   - מצבים: בהיר, כהה, ניגודיות גבוהה, גודל טקסט, ריווח קריאה.
   - תוכן ב־SVG `<text>`: בלי `<bdi>` (לא נתמך), להשתמש ב־`unicode-bidi="plaintext"`.
+- **מסך אחד (בקשה של ליאור):** באזור ההרפתקה הכול נכנס למסך בלי גלילה של הדף. רק עמוד הסעיף (`#gpage`) וכרטיס ההרפתקה (`#sheet`) נגללים, כל אחד בתוך עצמו. גובה התפריט קבוע (`--nav-h`, 57px), וגובה `#game` הוא המסך פחות התפריט. במסך נמוך מ־500px חוזרים לזרימה רגילה. המסגרת הדקה בתוך העמוד היא `outline` ולא `::before`, כדי שלא תיגלל עם התוכן. `tests/layout.spec.js` אוכף את זה.
 - **בלי רשת:** הדף לא טוען שום משאב חיצוני. קישורים יוצאים רק ל־limateor.com. `tests/offline.spec.js` אוכף את זה.
 - **ניתוב:** hash רק בצורה `#post-<slug>`. הדף קורא את הכתובת פעם אחת, בטעינה.
 - **גופנים:** נתיבים יחסיים (`fonts/...`), כדי שהדף יעבוד גם מתת־תיקייה ב־Pages וגם כקובץ מקומי.
