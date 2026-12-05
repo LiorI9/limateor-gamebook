@@ -364,6 +364,7 @@ dialog::backdrop{background:rgba(10,20,48,.55);backdrop-filter:blur(4px)}
 
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+#cover-t{-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 :root[data-motion="reduce"] *,:root[data-motion="reduce"] *::before,:root[data-motion="reduce"] *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 @media (forced-colors:active){.sheet input:checked + label{outline:3px solid CanvasText}.chip[aria-pressed="true"]{outline:2px solid CanvasText}}
 @media print{.top,.loom-box,.bar,dialog,.depth{display:none}}
@@ -2649,6 +2650,21 @@ function initBook() {
 /* ===== gamebook engine ===== */
 /* Game events for GTM. Only section numbers, regions and post slugs: nothing about the reader. */
 function track(event, data) { (window.dataLayer = window.dataLayer || []).push(Object.assign({ event }, data)); }
+
+/* Easter egg: nine quick clicks on the cover title (9, like the yellow shirt) open the hidden arcade. */
+(() => {
+  const title = document.getElementById('cover-t');
+  let clicks = 0, last = 0;
+  title.addEventListener('click', () => {
+    const now = Date.now();
+    clicks = now - last < 1500 ? clicks + 1 : 1;
+    last = now;
+    if (clicks < 9) return;
+    clicks = 0;
+    track('easter_egg_open');
+    location.href = 'arcade.html';
+  });
+})();
 const G0 = () => ({ sec: 1, init: null, cur: null, keys: [], items: [], visited: [], read: [], hist: [], used: [] });
 let G = Object.assign(G0(), store.get('game', {}));
 const saveG = () => store.set('game', G);
