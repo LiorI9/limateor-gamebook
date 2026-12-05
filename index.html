@@ -1107,6 +1107,26 @@ html,body{overflow-x:clip}
 .r-game .choices{margin-top:6px}
 .r-game .choice.line{font-size:1.08rem}
 
+/* ===== the adventure fits one screen: only the page and the card scroll ===== */
+:root{--nav-h:57px}
+@media (min-height:500px){
+  .booknav{height:var(--nav-h);box-sizing:border-box}
+  .booknav-in{height:100%;min-height:0}
+  .game{scroll-margin-top:var(--nav-h)}
+  .game{height:calc(100vh - var(--nav-h));height:calc(100dvh - var(--nav-h));padding-block:20px 28px;display:flex;flex-direction:column;box-sizing:border-box}
+  .game-in{flex:1;min-height:0;width:100%;grid-template-rows:minmax(0,1fr);align-items:stretch}
+  .gpage{min-height:0;overflow-y:auto;overscroll-behavior:contain;outline:1px solid var(--line);outline-offset:-13px}
+  .gpage::before{display:none}
+  .gpage.th-arch{outline-color:rgba(255,255,255,.5)}
+  .gpage.th-dream{outline-color:rgba(245,201,52,.35)}
+  .sheet{position:relative;top:auto;align-self:start;max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+  .sheet summary{position:sticky;top:0;z-index:1;background:inherit}
+}
+@media (min-height:500px) and (max-width:980px){
+  .game{padding-block:10px 14px}
+  .game-in{grid-template-rows:auto minmax(0,1fr);gap:12px}
+  .sheet{max-height:55dvh}
+}
 </style>
 </head>
 <body>
@@ -2596,7 +2616,8 @@ function clampStat(k) { if (!G.cur) return; G.cur[k] = Math.max(0, Math.min(G.in
 
 function enter(n, fromChoice) {
   const S = SECTIONS[n]; if (!S) return;
-  if (G.sec !== n && fromChoice) G.hist.push(G.sec);
+  const moved = G.sec !== n;
+  if (moved && fromChoice) G.hist.push(G.sec);
   G.sec = n;
   const first = !has(G.visited, n);
   if (first) {
@@ -2610,6 +2631,7 @@ function enter(n, fromChoice) {
   if (S.fail && G.cur && first) { G.init.h += 1; G.cur.h = G.init.h; }
   saveG();
   renderPage(); renderSheet();
+  if (moved) $('#gpage').scrollTop = 0; // a new section starts at its top
 }
 function testHTML(S) {
   const t = S.test, val = G.cur ? G.cur[t.k] : 0;
