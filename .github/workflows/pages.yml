@@ -47,11 +47,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      # Publish only the page and its fonts, not the tests or tooling.
+      # Publish only the pages, their fonts and the share image, not the tests or tooling.
       - name: Stage the site
         run: |
           mkdir _site
-          cp index.html arcade.html _site/
+          cp index.html arcade.html book.html sitemap.xml og.jpg _site/
           cp -r fonts _site/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

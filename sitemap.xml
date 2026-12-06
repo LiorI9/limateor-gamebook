@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The game's pages. Change the addresses (with SITE in scripts/print-edition.js) when the game moves to limateor.com/game/. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://liori9.github.io/limateor-gamebook/</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://liori9.github.io/limateor-gamebook/book.html</loc><lastmod>2026-12-06</lastmod></url>
+</urlset>
