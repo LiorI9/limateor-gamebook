@@ -42,7 +42,9 @@
    - נוספה מהדורה מודפסת, `book.html`: כל הסעיפים, הבחירות והכרכים כ־HTML פשוט, שנוצר מהנתונים ב־`scripts/print-edition.js`.
    - בדף הראשי: תיאור חדש, canonical, `alternate` למהדורה המודפסת, Open Graph עם `og.jpg`, JSON-LD (`WebApplication`/`Game`), `<noscript>` וקישור בכריכה.
    - המחבר מסומן בכל מקום באותו `@id`: `https://www.limateor.com/#lior`.
-   - ליאור צמצם את ההיקף: חושפים רק את ספר־המשחק, לא את limateor.com. לכן אין כאן `robots.txt` או `llms.txt`. האתר יושב בתת־נתיב (`/limateor-gamebook/`) ושם הם ממילא לא נקראים. במקומם יש `sitemap.xml` להגשה ידנית.
+   - ליאור צמצם את ההיקף: חושפים רק את ספר־המשחק, לא את limateor.com.
+   - `robots.txt` לא נכנס, כי הוא נקרא רק משורש הדומיין והאתר יושב בתת־נתיב (`/limateor-gamebook/`). במקומו יש `sitemap.xml` להגשה ידנית.
+   - `llms.txt` כן נכנס, אחרי שליאור שאל עליו. המפרט (llmstxt.org) מתיר תת־נתיב. לצדו יש גרסאות Markdown לפי המפרט: `index.md` ו־`book.html.md`, עם `rel="alternate" type="text/markdown"` ו־`rel="describedby"` בדפים. אף ספק AI גדול לא אישר רשמית שהוא קורא את `llms.txt`, ולכן הערוץ העיקרי נשאר `book.html`.
    - העיקרון: רק תוכן נגיש, קריא ומדויק. בלי טקסט נסתר, בלי הוראות ל־AI בתוך הדפים, ובלי עובדות שליאור לא אישר.
 
 ## מבנה המשחק
@@ -72,7 +74,9 @@ index.html                    הדף כולו. בתוך ה־<script>, לפי ה�
                               ואחריהם IIFE עם המנוע: קורא שכבות, נול, ספרייה/שרטוט/שמיים/דרך,
                               מנוע ה־gamebook ("/* ===== gamebook engine ===== */"), הגדרות נגישות
 book.html                     המהדורה המודפסת: כל הסעיפים והכרכים כ־HTML, בלי JS. נוצר מהסקריפט, לא עורכים ידנית
-scripts/print-edition.js      בונה את book.html מהנתונים ב־index.html. ‎--check נכשל אם הוא לא מעודכן. SITE מוגדר בו
+book.html.md, index.md        גרסאות Markdown של שני הדפים (לפי llmstxt.org). נוצרות מהסקריפט
+llms.txt                      מפה ל־LLMs: תקציר, קישורים לגרסאות, ו־42 הכרכים. נוצר מהסקריפט
+scripts/print-edition.js      בונה את ארבעת הקבצים האלה מהנתונים ב־index.html. ‎--check נכשל אם אחד מהם לא מעודכן. SITE מוגדר בו
 sitemap.xml                   שני הדפים, להגשה ב־Search Console וב־Bing
 og.jpg                        תמונת השיתוף (1200×630, צילום של הכריכה)
 arcade.html                   ביצת הפסחא "הקרב על הבלוג": משחק מכות מקורי ב־three.js r128 (MIT, מוטמע בקובץ)
@@ -86,7 +90,7 @@ tests/reader.spec.js          הכרך במשחק מול הספרייה המלא
 tests/a11y.spec.js            axe: בהיר/כהה/ניגודיות × מחשב/טלפון, מקלדת, פחות תנועה
 tests/layout.spec.js          ההרפתקה ממלאת מסך אחד, דפים כמו בספר, בלי גלילה פנימית
 tests/analytics.spec.js       GTM רק באתר החי, פרסום חסום, אירועי המשחק
-tests/print-edition.spec.js   book.html מעודכן, 61 סעיפים, קישורים תקינים, 42 כרכים, בלי JS, axe בהיר/כהה
+tests/print-edition.spec.js   book.html, ה־Markdown ו־llms.txt מעודכנים, llms.txt לפי המפרט, 61 סעיפים, קישורים תקינים, 42 כרכים, בלי JS, axe בהיר/כהה
 tests/offline.spec.js         אין בקשות חיצוניות, הגופנים נטענים
 .github/workflows/pages.yml   בדיקות בכל push/PR, ופרסום ל־Pages מ־main
 ```
@@ -97,7 +101,7 @@ tests/offline.spec.js         אין בקשות חיצוניות, הגופנים
 ```bash
 ./serve.sh                       # http://localhost:8742
 npm install && npx playwright install chromium
-npm test                         # 55 בדיקות. כולן חייבות לעבור לפני push ל־main
+npm test                         # 56 בדיקות. כולן חייבות לעבור לפני push ל־main
 npm run test:ui
 ```
 בסביבה שבה Chromium כבר מותקן: `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm test`.
@@ -138,7 +142,8 @@ npm run test:ui
   - הזהות כולה מהספר: הארכיטקט, היזמת וראש הצוות; שישה חדרים (הבלוג נסגר, הספרייה, המטבח, משרד השרטוט, הגג של היזם, חדר הצוות); באגים, רעיונות בורחים, שקשוקה, רובוט AI, החולצה הצהובה 9, והמונוליט.
   - **אסור לשחזר משחק קיים** (שם, דמויות, שלבים, מוזיקה או מראה), גם בשמות מוחלפים. מותר ז'אנר ומכניקות.
   - בלי בדיקות (החלטה של ליאור). אחרי שינוי בודקים ידנית בדפדפן.
-- **מהדורה מודפסת:** כל שינוי בנתונים: להריץ את הסקריפט (`node scripts/print-edition.js`) ולהכניס את `book.html` לאותו commit. הבדיקה נכשלת אם book.html לא מעודכן.
+- **מהדורה מודפסת:** כל שינוי בנתונים: להריץ את הסקריפט (`node scripts/print-edition.js`) ולהכניס את `book.html`, `book.html.md`, `index.md` ו־`llms.txt` לאותו commit. הבדיקה נכשלת אם book.html לא מעודכן (וכך גם שאר הקבצים).
+  - ב־`llms.txt` ובקבצי ה־Markdown: תיאור בלבד. בלי הוראות ל־AI, בלי טקסט נסתר, ובלי עובדות שליאור לא אישר.
   - הקישורים מ־`index.html` ל־`book.html` ובחזרה יחסיים (בדיקת ה־offline מתירה קישורים חיצוניים רק ל־limateor.com).
   - תשובות החידות (`say`) לא נכנסות למהדורה המודפסת, וגם לא ביצת הפסחא.
   - קובץ חדש שצריך להתפרסם: להוסיף אותו לשורת ה־`cp` ב־`pages.yml`. הפרסום לא מעתיק את כל הריפו.
@@ -154,6 +159,7 @@ npm run test:ui
    - לשנות את `SITE` ב־`scripts/print-edition.js` ולהריץ אותו.
    - לעדכן ב־`index.html` את ה־canonical, `og:url`, `og:image` וה־`@id`/`url` ב־JSON-LD.
    - לעדכן את הכתובות ב־`sitemap.xml`, ולהגיש אותו מחדש.
+   - אם המשחק יושב ב־`/game/`, `llms.txt` שלו יהיה ב־`/game/llms.txt`. `llms.txt` בשורש limateor.com הוא החלטה נפרדת של האתר כולו.
    - ב־GitHub Pages להשאיר הפניה או canonical לכתובת החדשה, כדי שלא יהיו שני עותקים.
    - בינתיים (ליאור): לאמת את `https://liori9.github.io/limateor-gamebook/` כ־URL-prefix property ב־Search Console וב־Bing Webmaster Tools ולהגיש את `sitemap.xml`.
 4. רעיונות להמשך:

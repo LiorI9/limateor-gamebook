@@ -1,23 +1,25 @@
 #!/usr/bin/env node
-// Builds book.html, the print edition: every section, choice and volume of the gamebook as plain HTML,
-// readable without JavaScript. It reads the data straight from index.html, so the two never drift apart.
+// Builds the print edition and its Markdown twins from the data in index.html, so they never drift apart:
+//   book.html      every section, choice and volume of the gamebook as plain HTML, readable without JavaScript
+//   book.html.md   the same in Markdown
+//   index.md       the game page in Markdown (what it is, the rules, the volumes)
+//   llms.txt       the map for LLMs, per https://llmstxt.org/ (allowed under a subpath, covers the pages below it)
 //
-//   node scripts/print-edition.js           writes book.html
-//   node scripts/print-edition.js --check   fails if book.html is out of date (the tests run this)
+//   node scripts/print-edition.js           writes all four
+//   node scripts/print-edition.js --check   fails if any of them is out of date (the tests run this)
 //
 // No dependencies, only Node.
 "use strict";
 const fs = require("fs");
 const path = require("path");
 
-// The address the game is published at. Change it (and the canonical in index.html, and sitemap.xml)
+// The address the game is published at. Change it (and the canonical, og and JSON-LD addresses in index.html, and sitemap.xml)
 // when the game moves to limateor.com/game/.
 const SITE = "https://liori9.github.io/limateor-gamebook/";
 const BLOG = "https://www.limateor.com/";
 const LIOR = "https://www.limateor.com/#lior";
 
 const ROOT = path.join(__dirname, "..");
-const OUT = path.join(ROOT, "book.html");
 
 /** Reads the top-level data consts from index.html. They end where the engine's IIFE begins, right after SECTIONS. */
 function readData(html) {
@@ -46,56 +48,69 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const postUrl = (slug) => `${BLOG}${slug}/`;
 const signed = (v) => (v > 0 ? `+${v}` : `${v}`);
 
-function build(html) {
-  const { POSTS, SECTIONS, STATS, KEYS, STAMPS } = readData(html);
-  const bySlug = Object.fromEntries(POSTS.map((p) => [p.s, p]));
-  const rules = readRules(html);
-  const nums = Object.keys(SECTIONS).map(Number).sort((a, b) => a - b);
+/** Everything the book says about one section, in plain text, so the HTML and the Markdown read the same. */
+function sectionModel(n, S, D, bySlug) {
+  const { STATS, KEYS, STAMPS } = D;
+  const notes = [];
+  if (S.voice && S.voice.d) notes.push(S.voice.d);
+  const fx = [];
+  if (S.key) fx.push(`מצאתם את ${KEYS[S.key]}.`);
+  if (S.stamp) fx.push(`קיבלתם את ${STAMPS[S.stamp]}.`);
+  if (S.gain) fx.push(`קיבלתם: ${S.gain}.`);
+  if (S.fx) fx.push(`${Object.entries(S.fx).map(([k, v]) => `${STATS[k]} ${signed(v)}`).join(", ")}.`);
+  if (S.restore) fx.push(`ה${STATS[S.restore]} חוזרת לפחות לערך ההתחלתי שלה.`);
+  if (S.roll) fx.push("כאן מגלגלים את כרטיס ההרפתקה: קובייה אחת לכל תכונה, ועוד 6.");
+  if (fx.length) notes.push(fx.join(" "));
+
+  let vol = null;
+  if (S.post) {
+    const P = bySlug[S.post];
+    if (!P) throw new Error(`section ${n} points at an unknown post: ${S.post}`);
+    vol = { t: P.t, url: postUrl(P.s), one: P.one };
+  }
+  const test = S.test && { lead: `${S.test.l}: גלגלו שתי קוביות. אם הסכום לא עולה על ה${STATS[S.test.k]} שלכם,`, pass: S.test.pass, fail: S.test.fail };
+  const choices = (S.c || []).map((c) => {
+    let extra = "";
+    if (c.need === "keysAll") extra += " (רק עם שלושת המפתחות)";
+    if (c.need === "team3") extra += " (אחרי שלוש פינות בחדר הצוות)";
+    if (c.needRoll) extra += " (אחרי שגלגלתם את הכרטיס)";
+    if (c.gain) extra += ` (ותקבלו: ${c.gain})`;
+    return { text: `אם תבחרו ${c.l}${extra},`, to: c.to };
+  });
+  // The interactive page draws the quotes as objects (a title block, a boarding pass). Here: their words.
+  const quote = S.voice && S.voice.q ? { q: S.voice.q, who: S.voice.who } : null;
+  return { n, t: S.t, x: S.x || [], quote, notes, vol, test, choices, end: !!S.end };
+}
+
+function model(html) {
+  const D = readData(html);
+  const bySlug = Object.fromEntries(D.POSTS.map((p) => [p.s, p]));
+  const nums = Object.keys(D.SECTIONS).map(Number).sort((a, b) => a - b);
+  return {
+    rules: readRules(html),
+    sections: nums.map((n) => sectionModel(n, D.SECTIONS[n], D, bySlug)),
+    posts: [...D.POSTS].sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0)),
+  };
+}
+
+const INTRO = "ספר־משחק על ארכיטקט תוכנה שמחפש פשטות ויזם טכנולוגי שלא מפסיק לחלום, על בסיס הבלוג limateor של ליאור ישראל.";
+
+function buildHtml(html, M) {
   const go = (n) => `<a href="#s-${n}">עברו לסעיף ${n}</a>`;
-
-  const sections = nums.map((n) => {
-    const S = SECTIONS[n];
-    const out = [`<section id="s-${n}" aria-labelledby="h-${n}">`, `<h2 id="h-${n}"><span class="num">${n}</span> ${esc(S.t)}</h2>`];
-    for (const p of S.x || []) out.push(`<p>${esc(p)}</p>`);
-    // The interactive page draws these as objects (a title block, a boarding pass, a reader's card). Here: their words.
-    if (S.voice && S.voice.q) out.push(`<blockquote><p>"${esc(S.voice.q)}"</p><p class="who">${esc(S.voice.who)}</p></blockquote>`);
-    if (S.voice && S.voice.d) out.push(`<p class="note">${esc(S.voice.d)}</p>`);
-
-    const notes = [];
-    if (S.key) notes.push(`מצאתם את ${esc(KEYS[S.key])}.`);
-    if (S.stamp) notes.push(`קיבלתם את ${esc(STAMPS[S.stamp])}.`);
-    if (S.gain) notes.push(`קיבלתם: ${esc(S.gain)}.`);
-    if (S.fx) notes.push(`${Object.entries(S.fx).map(([k, v]) => `${STATS[k]} ${signed(v)}`).join(", ")}.`);
-    if (S.restore) notes.push(`ה${STATS[S.restore]} חוזרת לפחות לערך ההתחלתי שלה.`);
-    if (S.roll) notes.push("כאן מגלגלים את כרטיס ההרפתקה: קובייה אחת לכל תכונה, ועוד 6.");
-    if (notes.length) out.push(`<p class="note">${notes.join(" ")}</p>`);
-
-    if (S.post) {
-      const P = bySlug[S.post];
-      if (!P) throw new Error(`section ${n} points at an unknown post: ${S.post}`);
-      out.push(`<p class="vol"><span class="lbl">הכרך של הסעיף:</span> <a href="${postUrl(P.s)}" dir="auto">${esc(P.t)}</a><br>${esc(P.one)}</p>`);
-    }
-
-    if (S.test) {
-      const T = S.test;
-      out.push(`<p class="test">${esc(T.l)}: גלגלו שתי קוביות. אם הסכום לא עולה על ה${STATS[T.k]} שלכם, ${go(T.pass)}. אחרת, ${go(T.fail)}.</p>`);
-    }
-
-    const choices = (S.c || []).map((c) => {
-      let extra = "";
-      if (c.need === "keysAll") extra += " (רק עם שלושת המפתחות)";
-      if (c.need === "team3") extra += " (אחרי שלוש פינות בחדר הצוות)";
-      if (c.needRoll) extra += " (אחרי שגלגלתם את הכרטיס)";
-      if (c.gain) extra += ` (ותקבלו: ${esc(c.gain)})`;
-      return `<li>אם תבחרו ${esc(c.l)}${extra}, ${go(c.to)}.</li>`;
-    });
-    if (choices.length) out.push(`<ul class="choices">\n${choices.join("\n")}\n</ul>`);
-    if (S.end) out.push(`<p class="end">סוף ההרפתקה. <a href="#s-1">להתחיל מחדש</a></p>`);
+  const { rules, posts } = M;
+  const sections = M.sections.map((m) => {
+    const out = [`<section id="s-${m.n}" aria-labelledby="h-${m.n}">`, `<h2 id="h-${m.n}"><span class="num">${m.n}</span> ${esc(m.t)}</h2>`];
+    for (const p of m.x) out.push(`<p>${esc(p)}</p>`);
+    if (m.quote) out.push(`<blockquote><p>"${esc(m.quote.q)}"</p><p class="who">${esc(m.quote.who)}</p></blockquote>`);
+    for (const t of m.notes) out.push(`<p class="note">${esc(t)}</p>`);
+    if (m.vol) out.push(`<p class="vol"><span class="lbl">הכרך של הסעיף:</span> <a href="${m.vol.url}" dir="auto">${esc(m.vol.t)}</a><br>${esc(m.vol.one)}</p>`);
+    if (m.test) out.push(`<p class="test">${esc(m.test.lead)} ${go(m.test.pass)}. אחרת, ${go(m.test.fail)}.</p>`);
+    if (m.choices.length) out.push(`<ul class="choices">\n${m.choices.map((c) => `<li>${esc(c.text)} ${go(c.to)}.</li>`).join("\n")}\n</ul>`);
+    if (m.end) out.push(`<p class="end">סוף ההרפתקה. <a href="#s-1">להתחיל מחדש</a></p>`);
     out.push("</section>");
     return out.join("\n");
   });
 
-  const posts = [...POSTS].sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
   const volumes = posts.map((P) => [
     `<article id="v-${esc(P.s)}" aria-labelledby="vh-${esc(P.s)}">`,
     `<h3 id="vh-${esc(P.s)}"><a href="${postUrl(P.s)}" dir="auto">${esc(P.t)}</a></h3>`,
@@ -135,6 +150,8 @@ function build(html) {
 <meta name="description" content="${esc(description)}">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="${SITE}book.html">
+<link rel="alternate" type="text/markdown" href="book.html.md">
+<link rel="describedby" href="llms.txt">
 <meta property="og:type" content="book">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
@@ -218,16 +235,106 @@ ${volumes.join("\n")}
 `;
 }
 
+/* ===== Markdown, for LLMs (https://llmstxt.org/): llms.txt, and a .md twin of each page ===== */
+
+// Escapes the few characters that would turn plain text into Markdown syntax.
+const md = (s) => String(s).replace(/([\\`*_[\]<>])/g, "\\$1");
+const mdRules = (rules) => rules.map((r, i) => `${i + 1}. ${md(r.replace(/<\/?b>/g, "\u0001")).replace(/\u0001([^\u0001]*)\u0001/g, "**$1**")}`).join("\n");
+const mdVolume = (P) => `- [${md(P.t)}](${postUrl(P.s)}): ${md(P.one)}`;
+
+function buildBookMd(M) {
+  const out = [
+    "# שבע עשרה שנה של מחשבות: המהדורה המודפסת",
+    "",
+    `> ${md(INTRO)} כל 61 הסעיפים וכל 42 הכרכים, בקובץ אחד.`,
+    "",
+    `מאת ליאור ישראל. הגרסה האינטראקטיבית: ${SITE}. אותו תוכן כדף אינטרנט: ${SITE}book.html.`,
+    "",
+    "## איך משחקים",
+    "",
+    mdRules(M.rules),
+  ];
+  for (const m of M.sections) {
+    out.push("", `## סעיף ${m.n}: ${md(m.t)}`, "");
+    for (const p of m.x) out.push(md(p), "");
+    if (m.quote) out.push(`> "${md(m.quote.q)}"`, `> ${md(m.quote.who)}`, "");
+    for (const t of m.notes) out.push(`_${md(t)}_`, "");
+    if (m.vol) out.push(`הכרך של הסעיף: [${md(m.vol.t)}](${m.vol.url}). ${md(m.vol.one)}`, "");
+    if (m.test) out.push(`${md(m.test.lead)} עברו לסעיף ${m.test.pass}. אחרת, עברו לסעיף ${m.test.fail}.`, "");
+    for (const c of m.choices) out.push(`- ${md(c.text)} עברו לסעיף ${c.to}.`);
+    if (m.end) out.push("סוף ההרפתקה.");
+    while (out[out.length - 1] === "") out.pop();
+  }
+  out.push("", "## כל 42 הכרכים", "", "מהחדש לישן. התקצירים כתובים במילים שלנו, והטקסט המלא נמצא בבלוג.");
+  for (const P of M.posts) out.push("", `### [${md(P.t)}](${postUrl(P.s)})`, "", P.d, "", `**${md(P.one)}**`, "", md(P.para));
+  return out.join("\n") + "\n";
+}
+
+function buildIndexMd(M) {
+  return [
+    "# שבע עשרה שנה של מחשבות",
+    "",
+    `> ${md(INTRO)}`,
+    "",
+    `זו גרסת ה־Markdown של ${SITE}, ספר־משחק אינטראקטיבי: 61 סעיפים, כרטיס הרפתקה עם שלוש תכונות (סקרנות, התמדה, אמון), בדיקות בשתי קוביות ושלושה מפתחות. כל סעיף מבוסס על פוסט אמיתי מהבלוג, והפוסט נפתח בשלוש שכבות קריאה: משפט, פסקה ועומק.`,
+    "",
+    `כל הסעיפים והבחירות, כטקסט: [המהדורה המודפסת](${SITE}book.html.md).`,
+    "",
+    "## איך משחקים",
+    "",
+    mdRules(M.rules),
+    "",
+    "## הכרכים",
+    "",
+    "42 פוסטים מהבלוג, מהחדש לישן.",
+    "",
+    ...M.posts.map(mdVolume),
+  ].join("\n") + "\n";
+}
+
+function buildLlms(M) {
+  return [
+    "# שבע עשרה שנה של מחשבות (Limateor Gamebook)",
+    "",
+    `> ${md(INTRO)} 61 סעיפים ו־42 כרכים, מ־2009 ועד היום.`,
+    "",
+    "ליאור ישראל כותב בבלוג limateor (https://www.limateor.com/) מ־2009. ספר־המשחק הופך את 42 הפוסטים להרפתקה: כל סעיף מבוסס על פוסט, ולכל פוסט יש משפט, פסקה וקישור לטקסט המלא. התקצירים כתובים במילים שלנו, והציטוטים של ליאור לקוחים מתוך הפוסטים.",
+    "",
+    "## ספר־המשחק",
+    "",
+    `- [המהדורה המודפסת, Markdown](${SITE}book.html.md): הכללים, כל 61 הסעיפים עם הבחירות, וכל 42 הכרכים, בקובץ אחד`,
+    `- [המהדורה המודפסת, HTML](${SITE}book.html): אותו תוכן כדף אינטרנט שנקרא בלי JavaScript`,
+    `- [ספר־המשחק האינטראקטיבי](${SITE}index.md): מה יש במשחק, הכללים ורשימת הכרכים. המשחק עצמו: ${SITE}`,
+    "",
+    "## הכרכים",
+    "",
+    "הפוסטים שעליהם מבוסס הספר, מהחדש לישן.",
+    "",
+    ...M.posts.map(mdVolume),
+  ].join("\n") + "\n";
+}
+
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-const result = build(html);
+const M = model(html);
+const outputs = {
+  "book.html": buildHtml(html, M),
+  "book.html.md": buildBookMd(M),
+  "index.md": buildIndexMd(M),
+  "llms.txt": buildLlms(M),
+};
 if (process.argv.includes("--check")) {
-  const current = fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8") : "";
-  if (current !== result) {
-    console.error("book.html is out of date. Run: node scripts/print-edition.js");
+  const stale = Object.entries(outputs).filter(([f, body]) => {
+    const file = path.join(ROOT, f);
+    return !fs.existsSync(file) || fs.readFileSync(file, "utf8") !== body;
+  }).map(([f]) => f);
+  if (stale.length) {
+    console.error(`Out of date: ${stale.join(", ")}. Run: node scripts/print-edition.js`);
     process.exit(1);
   }
-  console.log("book.html is up to date.");
+  console.log(`Up to date: ${Object.keys(outputs).join(", ")}.`);
 } else {
-  fs.writeFileSync(OUT, result);
-  console.log(`wrote ${path.relative(process.cwd(), OUT)}`);
+  for (const [f, body] of Object.entries(outputs)) {
+    fs.writeFileSync(path.join(ROOT, f), body);
+    console.log(`wrote ${f}`);
+  }
 }
