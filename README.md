@@ -47,7 +47,14 @@
 node scripts/print-edition.js
 ```
 
-ומכניסים את `book.html` המעודכן לאותו commit. `node scripts/print-edition.js --check` נכשל אם הקובץ לא מעודכן, והבדיקות מריצות אותו.
+ומכניסים את הקבצים המעודכנים לאותו commit. `node scripts/print-edition.js --check` נכשל אם אחד מהם לא מעודכן, והבדיקות מריצות אותו.
+
+הסקריפט מייצר ארבעה קבצים:
+
+- `book.html`: המהדורה המודפסת.
+- `book.html.md`: אותו תוכן ב־Markdown.
+- `index.md`: הדף הראשי ב־Markdown (מה זה, הכללים, רשימת הכרכים).
+- `llms.txt`: מפה ל־LLMs לפי [llmstxt.org](https://llmstxt.org/). המפרט מתיר לשים אותו בתת־נתיב, והוא מכסה את הדפים שמתחתיו. כל דף מצביע על גרסת ה־Markdown שלו (`rel="alternate" type="text/markdown"`) ועל `llms.txt` (`rel="describedby"`).
 
 לצדו: `sitemap.xml` (שני הדפים, להגשה ב־Search Console וב־Bing Webmaster Tools), `og.jpg` (תמונת השיתוף), canonical, Open Graph ו־JSON-LD (`WebApplication`/`Game` בדף הראשי, `Book` במהדורה המודפסת, עם אותו `@id` למחבר).
 
@@ -63,7 +70,7 @@ npx playwright install chromium
 הרצה:
 
 ```bash
-npm test            # 55 בדיקות, בערך שתי דקות
+npm test            # 56 בדיקות, בערך שתי דקות
 npm run test:ui     # מצב אינטראקטיבי לצפייה ודיבוג
 ```
 
@@ -77,12 +84,12 @@ npm run test:ui     # מצב אינטראקטיבי לצפייה ודיבוג
 - **נגישות (`a11y.spec.js`):** axe-core לפי WCAG 2.1 AA, בהיר, כהה וניגודיות גבוהה, במחשב ובטלפון. אפס הפרות. גם ניווט במקלדת ופחות תנועה.
 - **דפים (`layout.spec.js`):** ההרפתקה ממלאת מסך אחד במחשב, בלפטופ ובטלפון, ושום דבר לא נגלל בתוכה. בכל 61 הסעיפים, בשלושת הגדלים, שום בחירה, כרך, בדיקה או כרטיס לא נחתכים בין דפים ושום דבר לא נקטע. דפדוף קדימה ואחורה, מעבר במקלדת לדף אחר, סעיף חדש בדף הראשון, והכרטיס כפס שנפתח בטלפון.
 - **מדידה (`analytics.spec.js`):** מקומית לא נטען כלום מגוגל. ב־liori9.github.io וב־limateor.com נטען GTM, וכל אותות הפרסום חסומים. כתובת שרק דומה לאלה לא טוענת GTM. אירועי המשחק נשלחים, ובהם רק מספרי סעיפים, אזורים, מפתחות ושמות פוסטים.
-- **מהדורה מודפסת (`print-edition.spec.js`):** `book.html` מעודכן מול הנתונים, יש בו 61 סעיפים וכל קישור `#s-N` מגיע לסעיף קיים, כל 42 הכרכים מקושרים, אין em dash ואין בקשות חיצוניות. בלי JavaScript כל הסעיפים מוצגים ואפשר ללכת בקישורים מסעיף 1 לסעיף 9. axe בבהיר ובכהה, אפס הפרות.
+- **מהדורה מודפסת (`print-edition.spec.js`):** `book.html`, קבצי ה־Markdown ו־`llms.txt` מעודכנים מול הנתונים. `llms.txt` בנוי לפי המפרט ומקשר לכל 42 הכרכים. ב־`book.html` יש 61 סעיפים וכל קישור `#s-N` מגיע לסעיף קיים, כל 42 הכרכים מקושרים, אין em dash ואין בקשות חיצוניות. בלי JavaScript כל הסעיפים מוצגים ואפשר ללכת בקישורים מסעיף 1 לסעיף 9. axe בבהיר ובכהה, אפס הפרות.
 - **בלי רשת (`offline.spec.js`):** אף בקשה לא יוצאת מהמחשב, הגופנים נטענים מ־`fonts/`, והקישורים החיצוניים מובילים רק ל־limateor.com.
 
 ## פרסום
 
-כל דחיפה ל־`main` מריצה את הבדיקות ב־GitHub Actions, ואם הן עוברות, מפרסמת את `index.html`, `arcade.html`, `book.html`, `sitemap.xml`, `og.jpg` ואת `fonts/` ל־GitHub Pages (`.github/workflows/pages.yml`). Pull request מריץ רק את הבדיקות.
+כל דחיפה ל־`main` מריצה את הבדיקות ב־GitHub Actions, ואם הן עוברות, מפרסמת את `index.html`, `arcade.html`, `book.html`, `sitemap.xml`, `og.jpg`, `llms.txt`, `index.md`, `book.html.md` ואת `fonts/` ל־GitHub Pages (`.github/workflows/pages.yml`). Pull request מריץ רק את הבדיקות.
 
 ## מדידת שימוש
 

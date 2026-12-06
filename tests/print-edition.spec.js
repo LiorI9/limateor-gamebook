@@ -11,13 +11,34 @@ const ROOT = path.join(__dirname, "..");
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const summary = (results) => results.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")}`));
 
-test("book.html is up to date with the data in index.html", () => {
+test("book.html, its Markdown twins and llms.txt are up to date with the data in index.html", () => {
   // Throws (and fails the test) when the script exits 1, i.e. someone changed POSTS or SECTIONS and did not rerun it.
   execFileSync(process.execPath, [path.join(ROOT, "scripts/print-edition.js"), "--check"], { stdio: "pipe" });
 });
 
-test("no em dash anywhere in the print edition", () => {
-  expect(fs.readFileSync(path.join(ROOT, "book.html"), "utf8")).not.toContain("\u2014");
+test("no em dash anywhere in the print edition or the files for LLMs", () => {
+  for (const f of ["book.html", "book.html.md", "index.md", "llms.txt"]) {
+    expect(fs.readFileSync(path.join(ROOT, f), "utf8"), f).not.toContain("\u2014");
+  }
+});
+
+test("llms.txt follows the spec and points at everything", async ({ request }) => {
+  const SITE = "https://liori9.github.io/limateor-gamebook/";
+  const txt = await (await request.get("/llms.txt")).text();
+  const lines = txt.split("\n");
+  // https://llmstxt.org/: an H1 first, then a blockquote summary, then H2 sections of link lists.
+  expect(lines[0]).toMatch(/^# \S/);
+  expect(lines[2]).toMatch(/^> \S/);
+  expect(txt.match(/^# /gm)).toHaveLength(1);
+  for (const f of ["book.html.md", "book.html", "index.md"]) expect(txt).toContain(`](${SITE}${f})`);
+  // Link text may hold escaped brackets, e.g. "[Smart client]".
+  expect(txt.match(/^- \[(?:\\.|[^\]\\])+\]\(https:\/\/www\.limateor\.com\/[^)]+\/\)/gm)).toHaveLength(42);
+
+  // Every file it links to on this site exists.
+  for (const f of ["book.html.md", "book.html", "index.md"]) expect((await request.get(`/${f}`)).ok(), f).toBe(true);
+  const book = await (await request.get("/book.html.md")).text();
+  expect(book.match(/^## סעיף \d+: /gm)).toHaveLength(61);
+  expect(book.match(/^### \[/gm)).toHaveLength(42);
 });
 
 test("every section is there, every section link lands, every volume is linked", async ({ page }) => {
@@ -66,7 +87,9 @@ test("the print edition loads nothing from outside", async ({ page }) => {
 test("the game points readers and crawlers to the print edition", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".cover a[href='book.html']")).toHaveText("או לקרוא את המהדורה המודפסת");
-  await expect(page.locator("link[rel='alternate']")).toHaveAttribute("href", "book.html");
+  await expect(page.locator("link[rel='alternate'][type='text/html']")).toHaveAttribute("href", "book.html");
+  await expect(page.locator("link[rel='alternate'][type='text/markdown']")).toHaveAttribute("href", "index.md");
+  await expect(page.locator("link[rel='describedby']")).toHaveAttribute("href", "llms.txt");
   await expect(page.locator("link[rel='canonical']")).toHaveAttribute("href", "https://liori9.github.io/limateor-gamebook/");
   const ld = JSON.parse(await page.locator("script[type='application/ld+json']").textContent());
   expect(ld.workExample.url).toBe("https://liori9.github.io/limateor-gamebook/book.html");
